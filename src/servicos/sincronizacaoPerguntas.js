@@ -4,9 +4,13 @@ const CHAVE_CACHE_ANA = '@farofa_perguntas_cache_ana_v2';
 const CHAVE_CACHE_JOSE = '@farofa_perguntas_cache_jose_v2';
 const CHAVE_ULTIMA_SINC = '@farofa_ultima_sincronizacao';
 
+// Fontes online do banco de perguntas. A primeira e a branch principal do
+// repositorio; a segunda e a copia publicada no GitHub Pages. Se ambas
+// falharem, o app segue com o cache local e, sem cache, com o banco embutido
+// em src/dados (offline-first).
 const URLS_PADRAO = [
   process.env.EXPO_PUBLIC_FAROFA_PERGUNTAS_URL,
-  'https://raw.githubusercontent.com/farofadigital-app/farofa-digital/minha-atualizacao/docs/dados/perguntas.json',
+  'https://raw.githubusercontent.com/farofadigital-app/farofa-digital/main/docs/dados/perguntas.json',
   'https://farofadigital-app.github.io/farofa-digital/dados/perguntas.json'
 ].filter(Boolean);
 
