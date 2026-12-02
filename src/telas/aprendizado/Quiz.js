@@ -11,7 +11,7 @@ import BotaoPrincipal from '../../componentes/comuns/BotaoPrincipal';
 import { useApp } from '../../estados/ContextoApp';
 import { CORES, RAIO } from '../../uteis/constantes';
 import {
-  sortearPerguntas, acertou, multiplicadorCombo, calcularRecompensaAcerto
+  sortearPerguntasPorNivel, acertou, multiplicadorCombo, calcularRecompensaAcerto
 } from '../../dados/quiz';
 import { PERGUNTAS_ANA } from '../../dados/perguntas_ana';
 import { PERGUNTAS_JOSE } from '../../dados/perguntas_jose';
@@ -128,7 +128,7 @@ function escolherFala(falas, certo, tempoEsgotado, combo) {
 export default function Quiz() {
   const navigation = useNavigation();
   const telaAtiva = useIsFocused();
-  const { mentorEscolhido, adicionarBrasas, adicionarExp, dadosPerfil } = useApp();
+  const { mentorEscolhido, adicionarBrasas, adicionarExp, dadosPerfil, nivel = 1 } = useApp();
   const nomeJogador = dadosPerfil?.nome?.trim();
   const shake = useRef(new Animated.Value(0)).current;
   const scaleVitoria = useRef(new Animated.Value(0.6)).current;
@@ -242,8 +242,8 @@ export default function Quiz() {
   }, [fase, motivoFim, acertos, perguntas.length]);
 
   const iniciar = () => {
-    const sorteadas = sortearPerguntas(bancoPerguntas, QTD_PERGUNTAS)
-      .sort((a, b) => a.dificuldade - b.dificuldade); // do mais fácil ao mais difícil
+    const sorteadas = sortearPerguntasPorNivel(bancoPerguntas, nivel);
+    if (!sorteadas.length) return;
     setPerguntas(sorteadas);
     setIndice(0);
     setEscolhida(null);
@@ -365,7 +365,7 @@ export default function Quiz() {
 
   // ---------- Início ----------
   if (fase === 'inicio') {
-    const total = Math.min(QTD_PERGUNTAS, bancoPerguntas.length);
+    const total = Math.min(QTD_PERGUNTAS, new Set(bancoPerguntas.map(pergunta => pergunta.id)).size);
     return (
       <TelaSegura>
         <ScrollView contentContainerStyle={estilos.centroRolagem}>
@@ -403,7 +403,7 @@ export default function Quiz() {
                 <View style={estilos.regra}>
                   <Ionicons name="trending-up" size={20} color={CORES.sucesso} />
                   <Text style={estilos.textoRegra}>
-                    As perguntas vão ficando mais difíceis.
+                    A dificuldade acompanha seu nível: quanto mais você avança, mais perguntas difíceis aparecem.
                   </Text>
                 </View>
               </View>

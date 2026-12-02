@@ -88,6 +88,22 @@ describe('Tela do Quiz (regressão de inicialização)', () => {
     expect(encontrarTexto(renderer, 'Começar')).toHaveLength(0);
   });
 
+  test('inicia a rodada do nível 10 sem perguntas fáceis', async () => {
+    useApp.mockReturnValue({ ...useApp(), nivel: 10 });
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<Quiz />);
+    });
+    try {
+      await act(async () => {
+        renderer.root.findAllByProps({ titulo: 'Começar' })[0].props.onPress();
+      });
+      expect(renderer.root.findAll(node => /^Médio\s*·/.test(textoDoNo(node))).length).toBeGreaterThan(0);
+    } finally {
+      await act(async () => renderer.unmount());
+    }
+  });
+
   test('renderiza tela inicial para o mentor José com perguntas carregadas', async () => {
     useApp.mockReturnValue({
       mentorEscolhido: 'jose',

@@ -1,5 +1,5 @@
 import {
-  acertou, calcularRecompensaAcerto, multiplicadorCombo, sortearPerguntas
+  acertou, calcularRecompensaAcerto, multiplicadorCombo, sortearPerguntas, sortearPerguntasPorNivel
 } from './quiz';
 import { PERGUNTAS_ANA } from './perguntas_ana';
 import { PERGUNTAS_JOSE } from './perguntas_jose';
@@ -47,6 +47,32 @@ describe('dados do Quiz', () => {
       expect(pergunta.dificuldade).toBe(2);
       expect(pergunta.categoria).toBe('Utensílios de Cozinha');
     });
+  });
+
+  test.each([
+    [1, [7, 1, 0]], [2, [7, 1, 0]], [3, [5, 3, 0]], [4, [5, 3, 0]],
+    [5, [3, 4, 1]], [6, [3, 4, 1]], [7, [1, 5, 2]], [8, [1, 5, 2]],
+    [9, [0, 5, 3]], [10, [0, 5, 3]]
+  ])('nível %i usa a distribuição esperada nos dois mentores', (nivel, contagens) => {
+    for (const banco of [PERGUNTAS_ANA, PERGUNTAS_JOSE]) {
+      const rodada = sortearPerguntasPorNivel(banco, nivel);
+      expect(rodada.map(pergunta => pergunta.dificuldade)).toEqual(
+        contagens.flatMap((quantidade, indice) => Array(quantidade).fill(indice + 1))
+      );
+      expect(new Set(rodada.map(pergunta => pergunta.id)).size).toBe(8);
+    }
+  });
+
+  test('completa com dificuldades próximas sem repetir perguntas ou alterar o banco', () => {
+    const base = PERGUNTAS_ANA.filter(p => p.dificuldade !== 1).slice(0, 5);
+    const banco = [...base, base[0]];
+    const copia = structuredClone(banco);
+    const rodada = sortearPerguntasPorNivel(banco, 1);
+    expect(rodada).toHaveLength(5);
+    expect(new Set(rodada.map(p => p.id)).size).toBe(5);
+    expect(rodada.every(p => p.alternativas.includes(p.correta))).toBe(true);
+    expect(banco).toEqual(copia);
+    expect(sortearPerguntasPorNivel([], 10)).toEqual([]);
   });
 
   test('confere a resposta pelo texto, mesmo com alternativas embaralhadas', () => {

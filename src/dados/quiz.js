@@ -22,6 +22,46 @@ export function sortearPerguntas(lista, quantidade = 5, { dificuldade, categoria
     .map(p => ({ ...p, alternativas: embaralhar(p.alternativas) }));
 }
 
+export function sortearPerguntasPorNivel(lista, nivel = 1) {
+  const faixas = [
+    [2, [1, 1, 1, 1, 1, 1, 1, 2]],
+    [4, [1, 1, 1, 1, 1, 2, 2, 2]],
+    [6, [1, 1, 1, 2, 2, 2, 2, 3]],
+    [8, [1, 2, 2, 2, 2, 2, 3, 3]],
+    [10, [2, 2, 2, 2, 2, 3, 3, 3]]
+  ];
+  const nivelValido = Number.isFinite(nivel) ? Math.max(1, Math.min(10, Math.floor(nivel))) : 1;
+  const [, alvos] = faixas.find(([limite]) => nivelValido <= limite);
+  const dificuldade = pergunta => [1, 2, 3].includes(pergunta.dificuldade) ? pergunta.dificuldade : 1;
+  const ids = new Set();
+  const disponiveis = embaralhar(lista).filter(pergunta => {
+    if (ids.has(pergunta.id)) return false;
+    ids.add(pergunta.id);
+    return true;
+  });
+  const escolhidas = [];
+  const faltantes = [];
+
+  // Reserva primeiro as perguntas da dificuldade exata, sem consumir outras cotas.
+  for (const alvo of alvos) {
+    const indice = disponiveis.findIndex(pergunta => dificuldade(pergunta) === alvo);
+    if (indice === -1) faltantes.push(alvo);
+    else escolhidas.push(disponiveis.splice(indice, 1)[0]);
+  }
+
+  for (const alvo of faltantes) {
+    if (!disponiveis.length) break;
+    const ordem = [1, 2, 3].sort((a, b) => Math.abs(a - alvo) - Math.abs(b - alvo) || a - b);
+    const alternativa = ordem.find(valor => disponiveis.some(pergunta => dificuldade(pergunta) === valor));
+    const indice = disponiveis.findIndex(pergunta => dificuldade(pergunta) === alternativa);
+    escolhidas.push(disponiveis.splice(indice, 1)[0]);
+  }
+
+  return escolhidas
+    .sort((a, b) => dificuldade(a) - dificuldade(b))
+    .map(pergunta => ({ ...pergunta, dificuldade: dificuldade(pergunta), alternativas: embaralhar(pergunta.alternativas) }));
+}
+
 export function multiplicadorCombo(combo) {
   return combo <= 1 ? 1 : Math.min(1 + (combo - 1) * 0.5, 2);
 }
