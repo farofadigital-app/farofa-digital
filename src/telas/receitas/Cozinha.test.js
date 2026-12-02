@@ -4,6 +4,7 @@ import Cozinha from './Cozinha';
 
 jest.mock('../../estados/ContextoApp', () => ({
   useApp: () => ({
+    nivel: 10,
     favoritos: [],
     alternarFavorito: jest.fn(),
     adicionarItensCompra: jest.fn(),
@@ -35,5 +36,14 @@ describe('Tela Cozinha - Ficha de Custo & Margem', () => {
 
     expect(encontrarTexto('Modo de Preparo').length).toBeGreaterThan(0);
     expect(encontrarTexto('Ficha de Custo & Margem').length).toBeGreaterThan(0);
+
+    act(() => {
+      renderer.root.findAllByProps({ accessibilityLabel: 'Ficha de Custo & Margem' })[0].props.onPress();
+    });
+    expect(encontrarTexto('Simulação do nível 10 · meta de margem: 33%').length).toBeGreaterThan(0);
+    act(() => {
+      renderer.root.findAllByProps({ accessibilityLabel: 'Simular preço da receita inteira' })[0].props.onChangeText('0,01');
+    });
+    expect(encontrarTexto('O preço ficou abaixo da margem-alvo.').length).toBeGreaterThan(0);
   });
 });

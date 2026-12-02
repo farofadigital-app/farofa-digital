@@ -12,7 +12,7 @@ import { INSUMOS_REGIONAIS } from '../../dados/insumos';
 import { useApp } from '../../estados/ContextoApp';
 import { CORES, RAIO } from '../../uteis/constantes';
 import { normalizarBusca } from '../../uteis/formatacao';
-import { obterFichaTecnica } from '../../uteis/fichaTecnica';
+import { interpretarPrecoSimulado, obterFichaTecnica } from '../../uteis/fichaTecnica';
 import { linhaRegiaoCategoria, textoPorcoes } from '../../uteis/receitas';
 
 const ABAS = [
@@ -20,10 +20,12 @@ const ABAS = [
   { id: 'lista', titulo: 'Lista' }
 ];
 
+const reais = valor => `R$ ${valor.toFixed(2).replace('.', ',')}`;
+
 export default function Cozinha({ route }) {
   const abaInicialParam = route?.params?.abaInicial;
   const {
-    favoritos, alternarFavorito, adicionarItensCompra, itensCompra,
+    nivel, favoritos, alternarFavorito, adicionarItensCompra, itensCompra,
     adicionarItemCompra, alternarItemCompra, removerItemCompra, limparComprados
   } = useApp();
   const [aba, setAba] = useState(
@@ -34,7 +36,6 @@ export default function Cozinha({ route }) {
   const [receitaAberta, setReceitaAberta] = useState(null);
   const [novoItem, setNovoItem] = useState('');
   const [modoDetalhe, setModoDetalhe] = useState('preparo');
-  const [subAbaReceita, setSubAbaReceita] = useState({});
   const [precosSimulados, setPrecosSimulados] = useState({});
 
   const origens = useMemo(
@@ -135,6 +136,11 @@ export default function Cozinha({ route }) {
           ) : receitasFiltradas.map(receita => {
             const aberta = receitaAberta === receita.id;
             const favorita = favoritos.includes(receita.id);
+            const precoDigitado = precosSimulados[receita.id] ?? '';
+            const precoSimulado = interpretarPrecoSimulado(precoDigitado);
+            const ficha = aberta && modoDetalhe === 'ficha'
+              ? obterFichaTecnica(receita, precoSimulado, nivel)
+              : null;
             return (
               <View key={receita.id} style={estilos.cartao}>
                 <View style={estilos.topoCartao}>
@@ -206,13 +212,39 @@ export default function Cozinha({ route }) {
                         </Text>
                       </TouchableOpacity>
                     </View>
-                    {modoDetalhe === 'ficha' ? (
+                    {ficha ? (
                       <View style={estilos.blocoFicha}>
-                        {linhasDaFicha(calcularFichaDaReceita(receita)).map((linha, indiceFicha) => (
-                          <Text key={`${receita.id}-ficha-${indiceFicha}`} style={estilos.linhaFicha}>
-                            {linha}
+                        <Text style={estilos.linhaFicha}>{`Simulação do nível ${ficha.nivel} · meta de margem: ${ficha.margemAlvo}%`}</Text>
+                        {ficha.insumos.map((item, indice) => (
+                          <Text key={`${receita.id}-insumo-${indice}`} style={estilos.linhaFicha}>
+                            {`${item.nome}: ${item.quantidade} × ${reais(item.custoUnitario)} = ${reais(item.subtotal)}`}
                           </Text>
                         ))}
+                        <Text style={estilos.linhaFicha}>{`Custo dos ingredientes: ${reais(ficha.custoTotal)}`}</Text>
+                        <Text style={estilos.linhaFicha}>{`Custo por porção (${ficha.porcoes} porções): ${reais(ficha.custoPorPorcao)}`}</Text>
+                        <Text style={estilos.linhaFicha}>{`Preço sugerido da receita inteira: ${reais(ficha.precoVendaSugerido)}`}</Text>
+                        <Text style={estilos.linhaFicha}>{`Desafio: atinja a margem-alvo sem ultrapassar o preço sugerido em mais de ${ficha.toleranciaPreco}%.`}</Text>
+                        <TextInput
+                          style={estilos.input}
+                          keyboardType="decimal-pad"
+                          placeholder="Ex.: 44,99"
+                          placeholderTextColor={CORES.textoSecundario}
+                          accessibilityLabel="Simular preço da receita inteira"
+                          value={precoDigitado}
+                          onChangeText={texto => setPrecosSimulados(atuais => ({ ...atuais, [receita.id]: texto }))}
+                        />
+                        {precoDigitado.trim() && precoSimulado === null ? (
+                          <Text style={estilos.linhaFicha}>Digite um preço válido com até duas casas decimais.</Text>
+                        ) : null}
+                        <Text style={estilos.linhaFicha}>{`Resultado após ingredientes: ${reais(ficha.lucro)}`}</Text>
+                        <Text style={estilos.linhaFicha}>{ficha.precoVenda > 0 ? `Margem sobre a venda: ${ficha.margem.toFixed(1).replace('.', ',')}%` : 'Margem sobre a venda: não se aplica'}</Text>
+                        {ficha.atingiuDesafio !== null && (
+                          <Text accessibilityLiveRegion="polite" style={estilos.linhaFicha}>
+                            {ficha.atingiuDesafio ? 'Meta alcançada!' : ficha.precoVenda < ficha.precoVendaSugerido
+                              ? 'O preço ficou abaixo da margem-alvo.' : 'O preço ficou acima do limite do desafio.'}
+                          </Text>
+                        )}
+                        <Text style={estilos.linhaFicha}>Valores fictícios. Não incluem embalagem, mão de obra nem taxas.</Text>
                       </View>
                     ) : (
                       <View>

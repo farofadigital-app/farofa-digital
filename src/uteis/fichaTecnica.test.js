@@ -3,7 +3,9 @@ import {
   calcularLucro,
   calcularMargem,
   classificarMargem,
-  obterFichaTecnica
+  obterFichaTecnica,
+  interpretarPrecoSimulado,
+  FICHAS_TECNICAS_PADRAO
 } from './fichaTecnica';
 import todasReceitas from '../dados/receitas';
 
@@ -27,19 +29,49 @@ describe('Ficha Técnica e Precificação Culinária', () => {
       { quantidade: 1.5, custoUnitario: 17.3 },
       { quantidade: 1, custoUnitario: 1.04 }
     ])).toBe(26.99);
-    const ficha = obterFichaTecnica({ id: 'barreado' });
+    const ficha = obterFichaTecnica({ id: 'barreado' }, null, 4);
     expect(ficha.insumos[0].subtotal).toBe(25.95);
     expect(ficha.custoTotal).toBe(37.95);
   });
 
   test('preserva centavos no preço, no custo por porção e no lucro', () => {
-    const ficha = obterFichaTecnica({ id: 'brigadeiro-tradicional' }, 44.99);
+    const ficha = obterFichaTecnica({ id: 'brigadeiro-tradicional' }, 44.99, 4);
     expect(ficha).toMatchObject({
       custoTotal: 19, custoPorPorcao: 0.95, precoVenda: 44.99,
       lucro: 25.99, lucroPorPorcao: 1.30, margem: 57.8
     });
     expect(calcularLucro(18.99, 19)).toBe(-0.01);
-    expect(obterFichaTecnica({ id: 'brigadeiro-tradicional' }, Infinity).precoVenda).toBe(45);
+    expect(obterFichaTecnica({ id: 'brigadeiro-tradicional' }, Infinity, 4).precoVenda).toBe(38.78);
+  });
+
+  test('as 16 receitas encarecem a cada nível e a tolerância diminui', () => {
+    expect(todasReceitas).toHaveLength(16);
+    for (const receita of todasReceitas) {
+      expect(FICHAS_TECNICAS_PADRAO[receita.id]).toBeDefined();
+      let anterior;
+      for (let nivel = 1; nivel <= 10; nivel++) {
+        const ficha = obterFichaTecnica(receita, null, nivel);
+        expect(ficha.margem).toBeGreaterThanOrEqual(ficha.margemAlvo);
+        expect(ficha.custoTotal).toBeCloseTo(ficha.insumos.reduce((soma, item) => soma + item.subtotal, 0), 2);
+        if (anterior) {
+          expect(ficha.custoTotal).toBeGreaterThan(anterior.custoTotal);
+          expect(ficha.precoVendaSugerido).toBeGreaterThan(anterior.precoVendaSugerido);
+          expect(ficha.toleranciaPreco).toBeLessThan(anterior.toleranciaPreco);
+        }
+        anterior = ficha;
+      }
+    }
+  });
+
+  test('valida a faixa do desafio e preços digitados com vírgula', () => {
+    const receita = { id: 'brigadeiro-tradicional' };
+    const ficha = obterFichaTecnica(receita, null, 10);
+    expect(obterFichaTecnica(receita, ficha.precoVendaSugerido, 10).atingiuDesafio).toBe(true);
+    expect(obterFichaTecnica(receita, ficha.limiteDesafio, 10).atingiuDesafio).toBe(true);
+    expect(obterFichaTecnica(receita, ficha.limiteDesafio + 0.01, 10).atingiuDesafio).toBe(false);
+    expect(obterFichaTecnica(receita, ficha.precoVendaSugerido - 0.01, 10).atingiuDesafio).toBe(false);
+    expect(interpretarPrecoSimulado('44,99')).toBe(44.99);
+    expect(interpretarPrecoSimulado('44,999')).toBeNull();
   });
 
   test('calcularMargem calcula (Lucro ÷ Valor de Venda) × 100%', () => {

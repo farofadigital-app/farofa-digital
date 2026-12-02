@@ -5,6 +5,20 @@ function paraCentavos(valor) {
   return Math.sign(valor) * Math.round((absoluto + Number.EPSILON * Math.max(1, absoluto)) * 100);
 }
 
+// Parâmetros da simulação, não estimativas de preços reais de mercado.
+export const PROGRESSAO_PRECIFICACAO = Object.freeze([
+  [70, 60, 20], [80, 57, 18], [90, 54, 16], [100, 51, 14], [110, 48, 12],
+  [120, 45, 10], [130, 42, 8], [140, 39, 6], [150, 36, 4], [160, 33, 2]
+].map(([fatorCustoPercentual, margemAlvo, toleranciaPreco], indice) => Object.freeze({
+  nivel: indice + 1, fatorCustoPercentual, margemAlvo, toleranciaPreco
+})));
+
+export function interpretarPrecoSimulado(texto = '') {
+  const valor = texto.trim();
+  if (!/^\d{1,7}(?:[.,]\d{1,2})?$/.test(valor)) return null;
+  return Number(valor.replace(',', '.'));
+}
+
 export function calcularCustoPrato(insumos = []) {
   if (!Array.isArray(insumos) || insumos.length === 0) return 0;
   const total = insumos.reduce((acc, item) => {
@@ -64,7 +78,6 @@ export function classificarMargem(margemPercentual = 0, lucro = 0) {
 
 export const FICHAS_TECNICAS_PADRAO = {
   'brigadeiro-tradicional': {
-    precoVendaSugerido: 45,
     porcoes: 20,
     insumos: [
       { nome: 'Leite condensado (395g)', quantidade: 1, unidade: 'lata', custoUnitario: 8 },
@@ -75,7 +88,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'quindim': {
-    precoVendaSugerido: 60,
     porcoes: 12,
     insumos: [
       { nome: 'Gemas de ovos caipiras', quantidade: 10, unidade: 'unidades', custoUnitario: 1.5 },
@@ -86,7 +98,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'pudim-de-leite': {
-    precoVendaSugerido: 50,
     porcoes: 10,
     insumos: [
       { nome: 'Leite condensado (395g)', quantidade: 1, unidade: 'lata', custoUnitario: 8 },
@@ -96,7 +107,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'feijoada-completa': {
-    precoVendaSugerido: 160,
     porcoes: 8,
     insumos: [
       { nome: 'Feijão preto selecionado', quantidade: 1, unidade: 'kg', custoUnitario: 7 },
@@ -108,7 +118,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'moqueca-baiana': {
-    precoVendaSugerido: 110,
     porcoes: 4,
     insumos: [
       { nome: 'Postas de peixe firme', quantidade: 1, unidade: 'kg', custoUnitario: 28 },
@@ -119,7 +128,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'vatapa': {
-    precoVendaSugerido: 85,
     porcoes: 6,
     insumos: [
       { nome: 'Camarão seco defumado', quantidade: 1, unidade: 'porção (250g)', custoUnitario: 16 },
@@ -130,7 +138,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'bobo-de-camarao': {
-    precoVendaSugerido: 120,
     porcoes: 6,
     insumos: [
       { nome: 'Camarão limpo fresco', quantidade: 1, unidade: 'kg', custoUnitario: 30 },
@@ -140,7 +147,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'barreado': {
-    precoVendaSugerido: 95,
     porcoes: 6,
     insumos: [
       { nome: 'Carne bovina (músculo/paleta)', quantidade: 1.5, unidade: 'kg', custoUnitario: 17.3 },
@@ -150,7 +156,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'coxinha-de-frango': {
-    precoVendaSugerido: 65,
     porcoes: 20,
     insumos: [
       { nome: 'Peito de frango desfiado', quantidade: 1, unidade: 'porção (500g)', custoUnitario: 9 },
@@ -161,7 +166,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'pastel-de-feira': {
-    precoVendaSugerido: 60,
     porcoes: 10,
     insumos: [
       { nome: 'Massa fresca de pastel com cachaça', quantidade: 1, unidade: 'rolo (500g)', custoUnitario: 5 },
@@ -171,7 +175,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'pao-de-queijo': {
-    precoVendaSugerido: 60,
     porcoes: 30,
     insumos: [
       { nome: 'Polvilho doce e azedo', quantidade: 1, unidade: 'porção (500g)', custoUnitario: 5 },
@@ -181,7 +184,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'acaraje': {
-    precoVendaSugerido: 90,
     porcoes: 10,
     insumos: [
       { nome: 'Feijão-fradinho quebrado', quantidade: 1, unidade: 'kg', custoUnitario: 8 },
@@ -191,7 +193,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'farofa-especial-de-bacon': {
-    precoVendaSugerido: 40,
     porcoes: 6,
     insumos: [
       { nome: 'Farinha de mandioca biju torrada', quantidade: 1, unidade: 'pacote (400g)', custoUnitario: 4 },
@@ -202,7 +203,6 @@ export const FICHAS_TECNICAS_PADRAO = {
     ]
   },
   'torta-de-liquidificador': {
-    precoVendaSugerido: 65,
     porcoes: 8,
     insumos: [
       { nome: 'Ovos, óleo e leite da massa', quantidade: 1, unidade: 'líquidos da massa', custoUnitario: 6 },
@@ -210,40 +210,54 @@ export const FICHAS_TECNICAS_PADRAO = {
       { nome: 'Frango desfiado com palmito e milho', quantidade: 1, unidade: 'recheio farto', custoUnitario: 14 },
       { nome: 'Queijo parmesão para dourar', quantidade: 1, unidade: 'cobertura', custoUnitario: 3 }
     ]
+  },
+  'tacaca': {
+    porcoes: 4,
+    insumos: [
+      { nome: 'Tucupi', quantidade: 1, unidade: 'litro', custoUnitario: 12 },
+      { nome: 'Goma de mandioca fresca', quantidade: 1, unidade: 'porção (200g)', custoUnitario: 6 },
+      { nome: 'Camarão seco descascado', quantidade: 1, unidade: 'porção (200g)', custoUnitario: 18 },
+      { nome: 'Jambu fresco', quantidade: 1, unidade: 'maço', custoUnitario: 5 },
+      { nome: 'Alho, sal e pimenta de cheiro', quantidade: 1, unidade: 'temperos', custoUnitario: 3 }
+    ]
+  },
+  'galinhada-goiana': {
+    porcoes: 6,
+    insumos: [
+      { nome: 'Frango caipira em pedaços', quantidade: 1, unidade: 'unidade', custoUnitario: 28 },
+      { nome: 'Arroz branco', quantidade: 2, unidade: 'xícaras', custoUnitario: 2.5 },
+      { nome: 'Cebola e alho', quantidade: 1, unidade: 'porção', custoUnitario: 3 },
+      { nome: 'Açafrão-da-terra e óleo', quantidade: 1, unidade: 'temperos', custoUnitario: 4 },
+      { nome: 'Cheiro-verde', quantidade: 1, unidade: 'maço', custoUnitario: 2 }
+    ]
   }
 };
 
-export function obterFichaTecnica(receita = {}, precoVendaCustom = null) {
+export function obterFichaTecnica(receita = {}, precoVendaCustom = null, nivel = 1) {
   const padrao = FICHAS_TECNICAS_PADRAO[receita.id];
-  let insumos = [];
-  let precoSugerido = 50;
-  let porcoes = 4;
-
-  if (padrao) {
-    insumos = padrao.insumos.map(item => ({
-      ...item,
-      subtotal: paraCentavos(item.quantidade * item.custoUnitario) / 100
-    }));
-    precoSugerido = padrao.precoVendaSugerido;
-    porcoes = padrao.porcoes;
-  } else {
-    const lista = Array.isArray(receita.ingredientes) ? receita.ingredientes : [];
-    insumos = lista.map((ing, idx) => ({
+  const indiceNivel = Number.isInteger(nivel) ? Math.max(0, Math.min(nivel - 1, PROGRESSAO_PRECIFICACAO.length - 1)) : 0;
+  const progressao = PROGRESSAO_PRECIFICACAO[indiceNivel];
+  const porcoes = padrao?.porcoes ?? Math.max(1, parseInt(receita.porcoes, 10) || 4);
+  const lista = Array.isArray(receita.ingredientes) ? receita.ingredientes : [];
+  const base = padrao?.insumos ?? lista.map((ing, idx) => ({
       nome: ing,
       quantidade: 1,
       unidade: 'un/medida',
-      custoUnitario: 3 + (idx % 4),
-      subtotal: 3 + (idx % 4)
-    }));
-    porcoes = parseInt(receita.porcoes, 10) || 4;
-    const custoEstimado = calcularCustoPrato(insumos);
-    precoSugerido = Math.round(custoEstimado * 2.5);
-  }
-
+      custoUnitario: 3 + (idx % 4)
+  }));
+  const insumos = base.map(item => {
+    const custoUnitario = paraCentavos(item.custoUnitario * progressao.fatorCustoPercentual / 100) / 100;
+    return { ...item, custoUnitario, subtotal: paraCentavos(item.quantidade * custoUnitario) / 100 };
+  });
   const custoTotal = calcularCustoPrato(insumos);
-  const precoVenda = typeof precoVendaCustom === 'number' && Number.isFinite(precoVendaCustom)
+  // Arredonda o preço mínimo para cima para não ficar abaixo da margem-alvo.
+  const precoSugeridoCentavos = Math.ceil(paraCentavos(custoTotal) * 100 / (100 - progressao.margemAlvo));
+  const precoSugerido = precoSugeridoCentavos / 100;
+  const temPrecoCustom = typeof precoVendaCustom === 'number' && Number.isFinite(precoVendaCustom);
+  const precoVenda = temPrecoCustom
     ? paraCentavos(Math.max(0, precoVendaCustom)) / 100
     : precoSugerido;
+  const limiteDesafio = Math.floor(precoSugeridoCentavos * (100 + progressao.toleranciaPreco) / 100) / 100;
 
   const lucro = calcularLucro(precoVenda, custoTotal);
   const margem = calcularMargem(lucro, precoVenda);
@@ -254,12 +268,17 @@ export function obterFichaTecnica(receita = {}, precoVendaCustom = null) {
   return {
     receitaId: receita.id,
     receitaNome: receita.nome,
+    ...progressao,
     porcoes,
     insumos,
     custoTotal,
     custoPorPorcao,
     precoVenda,
     precoVendaSugerido: precoSugerido,
+    limiteDesafio,
+    atingiuDesafio: temPrecoCustom && custoTotal > 0
+      ? precoVenda >= precoSugerido && precoVenda <= limiteDesafio
+      : null,
     lucro,
     lucroPorPorcao,
     margem,
