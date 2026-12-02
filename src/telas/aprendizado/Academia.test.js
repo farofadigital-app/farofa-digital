@@ -18,6 +18,14 @@ jest.mock('./MiniGame', () => {
   };
 });
 
+jest.mock('./MapaBrasil', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  return function MockMapaBrasil() {
+    return <Text testID="modulo-mapa">Conteudo do Mapa</Text>;
+  };
+});
+
 jest.mock('../receitas/Cortes', () => {
   const React = require('react');
   const { Text } = require('react-native');
@@ -34,16 +42,16 @@ function textoDoNo(node) {
 
 const ehCartao = node => node.type?.name === 'TouchableOpacity' && node.props?.accessibilityRole === 'button';
 const temTexto = (renderer, texto) => renderer.root.findAll(node => textoDoNo(node).includes(texto)).length > 0;
-const CONTEUDOS = { quiz: 'Conteudo do Quiz', minigame: 'Conteudo da Minicozinha', cortes: 'Conteudo de Cortes' };
+const CONTEUDOS = { quiz: 'Conteudo do Quiz', minigame: 'Conteudo da Minicozinha', cortes: 'Conteudo de Cortes', mapa: 'Conteudo do Mapa' };
 
 describe('Academia Culinária: cada módulo é uma tela própria', () => {
-  test('sem módulo mostra o menu com os 3 módulos, sem abas e sem conteúdo de módulo', () => {
+  test('sem módulo mostra o menu com os 4 módulos, sem abas e sem conteúdo de módulo', () => {
     let renderer;
     act(() => {
       renderer = TestRenderer.create(<Academia navigation={{ navigate: jest.fn() }} />);
     });
 
-    expect(renderer.root.findAll(ehCartao)).toHaveLength(3);
+    expect(renderer.root.findAll(ehCartao)).toHaveLength(4);
     expect(renderer.root.findAll(node => node.props?.accessibilityRole === 'tab')).toHaveLength(0);
     Object.values(CONTEUDOS).forEach(conteudo => {
       expect(temTexto(renderer, conteudo)).toBe(false);
@@ -77,7 +85,7 @@ describe('Academia Culinária: cada módulo é uma tela própria', () => {
       });
     });
 
-    expect(navigate.mock.calls.map(chamada => chamada[0])).toEqual(['Quiz', 'Minicozinha', 'Cortes']);
+    expect(navigate.mock.calls.map(chamada => chamada[0])).toEqual(['Quiz', 'Minicozinha', 'Cortes', 'MapaBrasil']);
   });
 
   test.each(MODULOS)('abre só o módulo $titulo, sem a barra de abas e sem o menu', modulo => {

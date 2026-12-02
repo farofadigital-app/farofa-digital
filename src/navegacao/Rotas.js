@@ -101,6 +101,15 @@ function NavegacaoAutenticada() {
           title: 'Guia de Cortes',
         }}
       />
+      <Tab.Screen
+        name="MapaBrasil"
+        component={Academia}
+        initialParams={{ modulo: 'mapa' }}
+        options={{
+          tabBarItemStyle: { display: 'none' },
+          title: 'Mapa do Brasil',
+        }}
+      />
     </Tab.Navigator>
   );
 }

@@ -21,6 +21,8 @@ import {
 import { useApp } from '../../estados/ContextoApp';
 import { BRASAS_DIARIAS, CORES, RAIO } from '../../uteis/constantes';
 import { formatarDataHoje } from '../../uteis/formatacao';
+import { semanaISO } from '../../uteis/datas';
+import { receitaDoDia as receitaDoDiaDeHoje } from '../../dados/cozinha';
 
 const MENTORES = {
   ana: {
@@ -115,7 +117,7 @@ function mensagemErro(erro) {
 export default function Mentor() {
   const navigation = useNavigation();
   const {
-    mentorEscolhido, brasas, streak, ultimoAcesso, registrarAcessoDiario, dadosPerfil
+    mentorEscolhido, brasas, streak, ultimoAcesso, registrarAcessoDiario, dadosPerfil, cozinha
   } = useApp();
   const nomeUsuario = dadosPerfil?.nome?.trim();
   const mentor = MENTORES[mentorEscolhido] || MENTORES.ana;
@@ -138,7 +140,8 @@ export default function Mentor() {
   const premioPonto = BRASAS_DIARIAS + Math.min((streak + 1) * 2, 20);
   const sequenciaAtual = pontoFeito && ultimoAcesso !== hoje ? streak + 1 : streak;
   const dicaDoDia = DICAS[indiceDica];
-  const receitaDoDia = RECEITAS[new Date().getDate() % RECEITAS.length];
+  const receitaDoDia = receitaDoDiaDeHoje(new Date(), RECEITAS);
+  const congelamentoUsado = cozinha?.congelamento?.semana === semanaISO();
   const falaInicio = typeof (pontoFeito ? mentor.retorno : mentor.saudacao) === 'function'
     ? (pontoFeito ? mentor.retorno(nomeUsuario) : mentor.saudacao(nomeUsuario))
     : (pontoFeito ? mentor.retorno : mentor.saudacao);
@@ -323,6 +326,11 @@ export default function Mentor() {
               </Text>
             </TouchableOpacity>
             <Text style={estilos.saldoBrasas}>🔥 {brasas} Brasas</Text>
+            <Text style={estilos.textoCongelamento}>
+              {congelamentoUsado
+                ? '🧊 Congelamento desta semana já usado.'
+                : '🧊 Um dia perdido não zera a sequência: você tem 1 congelamento por semana.'}
+            </Text>
           </View>
 
           <View style={estilos.dicaDoDia}>
@@ -391,10 +399,10 @@ export default function Mentor() {
               <View style={estilos.acoesReceitaDestaque}>
                 <TouchableOpacity
                   style={estilos.botaoReceitaVer}
-                  onPress={() => navigation.navigate('Cozinha')}
+                  onPress={() => navigation.navigate('Minicozinha', { receitaId: receitaDoDia.id })}
                   accessibilityRole="button"
                 >
-                  <Text style={estilos.textoBotaoReceitaVer}>Ver no livro</Text>
+                  <Text style={estilos.textoBotaoReceitaVer}>Cozinhar agora</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={estilos.botaoReceitaPerguntar}
@@ -544,6 +552,7 @@ const estilos = StyleSheet.create({
   },
   pontoTexto: { marginBottom: 12 },
   tituloCartao: { color: CORES.texto, fontSize: 16, fontWeight: 'bold', marginBottom: 4 },
+  textoCongelamento: { color: CORES.textoSecundario, fontSize: 11, lineHeight: 15, marginTop: 6 },
   textoCartao: { color: CORES.textoSecundario, fontSize: 14, lineHeight: 20 },
   botaoPonto: {
     backgroundColor: CORES.destaque,

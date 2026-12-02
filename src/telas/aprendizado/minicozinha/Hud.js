@@ -84,7 +84,7 @@ export function MedidorDePonto({ zona, duracao = 1800, aoParar, valorRef }) {
       const noPonto = valor >= zona.inicio && valor <= zona.fim;
       const meioZona = (zona.inicio + zona.fim) / 2;
       const ouro = noPonto && Math.abs(valor - meioZona) < 0.08;
-      aoParar(noPonto, ouro);
+      aoParar(noPonto, ouro, valor);
     });
   };
 

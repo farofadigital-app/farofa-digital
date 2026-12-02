@@ -9,6 +9,7 @@ const CHAVES = {
   ULTIMO_ACESSO: '@Farofa:ultimoAcesso',
   MENTOR_ESCOLHIDO: '@Farofa:mentor',
   CONVERSA_MENTOR: '@Farofa:conversaMentor',
+  COZINHA: '@Farofa:cozinha',
   ONBOARDING_CONCLUIDO: '@Farofa:onboarding'
 };
 

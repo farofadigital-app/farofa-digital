@@ -2,13 +2,26 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
+  acaoManual,
   calcularRecompensaMinicozinha,
+  configurarCalor,
   criarBancada,
-  extrairEtapas
+  exigeAquecimento,
+  extrairEtapas,
+  zonaDoPonto
 } from '../../../dados/minicozinha';
+import {
+  BRASAS_FOTO_REAL,
+  curiosidadeDaReceita,
+  explicarPonto,
+  receitaDoIngrediente,
+  segundosRestantesBonus,
+  TEMPO_PARTIDA
+} from '../../../dados/cozinha';
 import { RECEITAS } from '../../../dados/receitas';
 import { useApp } from '../../../estados/ContextoApp';
 import { MENTORES, sorteio } from './mentores';
+import { prepararSom, tocarSom } from '../../../servicos/sons';
 
 export const NATIVO = Platform.OS !== 'web';
 
@@ -23,8 +36,11 @@ export function vibrar(acao) {
  * mesmo estado e disparam os mesmos handlers, entao a regra de acerto, as
  * estrelas e as Brasas continuam identicas nas duas versoes.
  */
-export function useJogoMinicozinha() {
-  const { mentorEscolhido, adicionarBrasas, adicionarExp, dadosPerfil } = useApp();
+export function useJogoMinicozinha(receitaInicial = null) {
+  const {
+    mentorEscolhido, adicionarBrasas, adicionarExp, dadosPerfil,
+    cozinha, registrarPrato, registrarPratoReal
+  } = useApp();
   const mentor = MENTORES[mentorEscolhido] || MENTORES.ana;
   const nomeJogador = dadosPerfil?.nome ? dadosPerfil.nome.trim() : '';
 
@@ -41,15 +57,31 @@ export function useJogoMinicozinha() {
   const [fala, setFala] = useState('');
   const [feedback, setFeedback] = useState('');
   const [feedbackErro, setFeedbackErro] = useState(false);
-  const [premioFinal, setPremioFinal] = useState({ estrelas: 1, brasas: 0, exp: 0 });
+  const [premioFinal, setPremioFinal] = useState({ estrelas: 1, brasas: 0, exp: 0, bonusTempo: 0 });
+  const [segundos, setSegundos] = useState(TEMPO_PARTIDA);
+  const [tempoEsgotado, setTempoEsgotado] = useState(false);
+  const [curiosidade, setCuriosidade] = useState('');
+  const [fotoReal, setFotoReal] = useState(false);
+  const finalizadoRef = useRef(false);
 
   const estrelasAnim = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+
+  useEffect(() => {
+    prepararSom();
+  }, []);
   const panelaEscala = useRef(new Animated.Value(1)).current;
 
   const etapas = useMemo(
     () => (receita && typeof receita.modoPreparo === 'string' ? extrairEtapas(receita) : []),
     [receita]
   );
+
+  const instrucaoAtual = fase === 'preparo' ? etapas[etapaAtual] || '' : '';
+  const calorAtual = instrucaoAtual && exigeAquecimento(instrucaoAtual)
+    ? configurarCalor(instrucaoAtual)
+    : null;
+  const zonaAtual = calorAtual ? zonaDoPonto(calorAtual) : null;
+  const acaoAtual = instrucaoAtual ? acaoManual(instrucaoAtual) : null;
 
   const penalizar = useCallback((pontos) => {
     setPrecisao((atual) => Math.max(0, atual - pontos));
@@ -90,9 +122,39 @@ export function useJogoMinicozinha() {
       setHumorMentor('padrao');
       setFeedback('');
       setFala(sorteio(mentor.falas.inicio));
+      setSegundos(TEMPO_PARTIDA);
+      setTempoEsgotado(false);
+      setCuriosidade('');
+      setFotoReal(false);
+      finalizadoRef.current = false;
     },
     [mentor]
   );
+
+  // Cronometro da partida: 90 segundos do preparo ate o prato. Zerou, o
+  // prato sai com o que ja foi feito (sem bonus de tempo).
+  useEffect(() => {
+    if (!receita || !['bancada', 'preparo'].includes(fase)) return undefined;
+    if (finalizadoRef.current) return undefined;
+    if (process.env.JEST_WORKER_ID) return undefined; // sem timer nos testes
+    const timer = setInterval(() => {
+      setSegundos((atual) => (atual > 0 ? atual - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [fase, receita]);
+
+  useEffect(() => {
+    if (segundos === 0 && receita && !finalizadoRef.current && ['bancada', 'preparo'].includes(fase)) {
+      setTempoEsgotado(true);
+      finalizarReceita({ porTempo: true });
+    }
+  }, [segundos, fase, receita]);
+
+  // Aberto pelo mapa do Brasil: já entra na receita escolhida.
+  useEffect(() => {
+    if (receitaInicial && !receita) escolherReceita(receitaInicial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [receitaInicial?.id]);
 
   const totalCertos = useMemo(() => bancada.filter((item) => item.certo).length, [bancada]);
   const bancadaPronta = totalCertos > 0 && certosEscolhidos.length === totalCertos;
@@ -107,6 +169,7 @@ export function useJogoMinicozinha() {
         pontuarCombo();
         setHumorMentor('animada');
         setFala(sorteio(mentor.falas.arrasteCerto));
+        tocarSom('acerto');
         vibrar(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
 
         Animated.sequence([
@@ -117,7 +180,11 @@ export function useJogoMinicozinha() {
         setErrados((lista) => [...lista, item.id]);
         penalizar(8);
         setHumorMentor('alerta');
-        setFala(sorteio(mentor.falas.arrasteErro));
+        const outroPrato = receitaDoIngrediente(item.nome, RECEITAS, receita.id);
+        setFala(outroPrato
+          ? `“${item.nome}” é ingrediente de ${outroPrato.nome}, não de ${receita.nome}. Aqui ele desequilibra o prato — confira a lista com calma.`
+          : `“${item.nome}” não entra em ${receita.nome}. Leia a lista antes de arrastar: o intruso sempre tem a ver com outro prato.`);
+        tocarSom('erro');
         vibrar(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error));
       }
     },
@@ -132,18 +199,26 @@ export function useJogoMinicozinha() {
     setFala(`${nomeJogador ? `${nomeJogador}, ` : ''}tudo na bancada! Vamos começar o preparo no fogão.`);
   }, [nomeJogador]);
 
-  const finalizarReceita = useCallback(() => {
+  const finalizarReceita = useCallback((opcoes = {}) => {
+    if (finalizadoRef.current || !receita) return;
+    finalizadoRef.current = true;
+
     const base = calcularRecompensaMinicozinha(precisao);
+    const bonusTempo = opcoes.porTempo ? 0 : segundosRestantesBonus(segundos);
     const final = {
       estrelas: base.estrelas,
-      brasas: base.brasas + Math.floor(maxCombo * 2),
-      exp: base.exp + Math.floor(maxCombo * 4)
+      brasas: base.brasas + Math.floor(maxCombo * 2) + bonusTempo,
+      exp: base.exp + Math.floor(maxCombo * 4),
+      bonusTempo
     };
 
     adicionarBrasas(final.brasas, `Minicozinha: ${receita.nome}`);
     adicionarExp(final.exp);
+    registrarPrato(receita.id, base.estrelas);
+    setCuriosidade(curiosidadeDaReceita(receita.id));
     setPremioFinal(final);
     setFase('vitoria');
+    tocarSom('estrela');
 
     if (final.estrelas === 3) {
       setHumorMentor('orgulhosa');
@@ -156,7 +231,7 @@ export function useJogoMinicozinha() {
       setFala(mentor.falas.fim1Estrela);
     }
     vibrar(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
-  }, [precisao, maxCombo, receita, adicionarBrasas, adicionarExp, mentor]);
+  }, [precisao, maxCombo, segundos, receita, adicionarBrasas, adicionarExp, registrarPrato, mentor]);
 
   const avancarEtapa = useCallback(() => {
     if (etapaAtual >= etapas.length - 1) {
@@ -196,36 +271,53 @@ export function useJogoMinicozinha() {
   }, [mentor]);
 
   const resultadoPonto = useCallback(
-    (noPonto, pontoDeOuro) => {
+    (noPonto, pontoDeOuro, valorMarcador = 0.5) => {
       if (pontoDeOuro) {
         pontuarCombo();
         setHumorMentor('orgulhosa');
         setFala(sorteio(mentor.falas.pontoOuro));
-        setFeedback('🔥 PONTO DE OURO! Temperatura perfeita!');
+        tocarSom('acerto');
+      setFeedback('🔥 PONTO DE OURO! Temperatura perfeita!');
         setFeedbackErro(false);
         vibrar(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
       } else if (noPonto) {
         pontuarCombo();
         setHumorMentor('animada');
         setFala(sorteio(mentor.falas.pontoBom));
-        setFeedback('✅ Na temperatura certa! Próxima etapa liberada.');
+        tocarSom('acerto');
+      setFeedback('✅ Na temperatura certa! Próxima etapa liberada.');
         setFeedbackErro(false);
         vibrar(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
       } else {
         penalizar(10);
         setHumorMentor('alerta');
-        setFala(sorteio(mentor.falas.pontoErro));
-        setFeedback('⚠️ Fora do ponto! Tente parar dentro da zona verde.');
+        setFala(calorAtual && zonaAtual
+          ? explicarPonto(calorAtual, valorMarcador, zonaAtual)
+          : sorteio(mentor.falas.pontoErro));
+        tocarSom('erro');
+      setFeedback('⚠️ Fora do ponto! Tente parar dentro da zona verde.');
         setFeedbackErro(true);
         vibrar(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error));
       }
     },
-    [mentor, penalizar, pontuarCombo]
+    [mentor, penalizar, pontuarCombo, calorAtual, zonaAtual]
   );
+
+  const enviarFotoReal = useCallback((uri) => {
+    if (!receita || !uri) return { ok: false, motivo: 'sem foto' };
+    const jaRegistrou = (cozinha?.fotos || []).some((foto) => foto.receitaId === receita.id);
+    if (jaRegistrou) return { ok: false, motivo: 'ja-registrado' };
+    registrarPratoReal(receita.id, uri);
+    adicionarBrasas(BRASAS_FOTO_REAL, `Cozinhou de verdade: ${receita.nome}`);
+    setFotoReal(true);
+    setFala('Isso é o que importa: você levou a receita para a cozinha de verdade. Anota o que mudou no sabor!');
+    return { ok: true };
+  }, [receita, cozinha, registrarPratoReal, adicionarBrasas]);
 
   return {
     mentor,
     nomeJogador,
+    cozinha,
     receita,
     fase,
     setFase,
@@ -241,6 +333,15 @@ export function useJogoMinicozinha() {
     feedback,
     feedbackErro,
     premioFinal,
+    segundos,
+    tempoEsgotado,
+    curiosidade,
+    fotoReal,
+    enviarFotoReal,
+    instrucaoAtual,
+    calorAtual,
+    zonaAtual,
+    acaoAtual,
     estrelasAnim,
     panelaEscala,
     etapas,

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { TextoResponsivo as Text } from '../../componentes/comuns/TextoResponsivo';
 import { CORES, RAIO } from '../../uteis/constantes';
 import MiniGame2D from './MiniGame2D';
+import { RECEITAS } from '../../dados/receitas';
 import { decidirModo, detectarSuporte3D, lerModoPreferido, salvarModoPreferido, MODOS } from './minicozinha3d/capacidade';
 
 // Porta de entrada da Minicozinha. A cena 3D e o padrao quando o aparelho
@@ -13,7 +14,10 @@ import { decidirModo, detectarSuporte3D, lerModoPreferido, salvarModoPreferido, 
 // O 2D e montado no primeiro quadro e o 3D entra depois da checagem: assim a
 // tela abre instantaneamente e nunca depende de rede (tudo vai no bundle).
 
-export default function MiniGame() {
+export default function MiniGame({ route }) {
+  const receitaInicial = route?.params?.receitaId
+    ? RECEITAS.find((item) => item.id === route.params.receitaId) || null
+    : null;
   const [estado, setEstado] = useState({
     preferido: MODOS.auto,
     suporte: false,
@@ -66,7 +70,7 @@ export default function MiniGame() {
 
   if (estado.Cena3D) {
     const Cena = estado.Cena3D;
-    return <Cena aoFallback={aoFallback} aoPedir2D={aoPedir2D} />;
+    return <Cena aoFallback={aoFallback} aoPedir2D={aoPedir2D} receitaInicial={receitaInicial} />;
   }
 
   return (
@@ -82,7 +86,7 @@ export default function MiniGame() {
         </View>
       ) : null}
       <View style={estilos.conteudo}>
-        <MiniGame2D />
+        <MiniGame2D receitaInicial={receitaInicial} />
       </View>
     </View>
   );

@@ -19,6 +19,9 @@ import { RECEITAS } from '../../dados/receitas';
 import { CORES, RAIO } from '../../uteis/constantes';
 import { NATIVO, useJogoMinicozinha, vibrar } from './minicozinha/useJogoMinicozinha';
 import { BalaoMentor, BadgeCombo, MedidorDePonto } from './minicozinha/Hud';
+import Cronometro from './minicozinha/Cronometro';
+import VitoriaExtras from './minicozinha/VitoriaExtras';
+import { escolherFotoPrato } from '../../servicos/fotoPrato';
 import Cena3D from './minicozinha3d/Cena3D';
 import Erro3D from './minicozinha3d/Erro3D';
 import { perfilInicial, perfilRebaixado } from './minicozinha3d/capacidade';
@@ -26,11 +29,12 @@ import { perfilInicial, perfilRebaixado } from './minicozinha3d/capacidade';
 const META_CORTES = 4;
 const META_VOLTAS = 6;
 
-export default function MiniCozinha3D({ aoFallback, aoPedir2D }) {
+export default function MiniCozinha3D({ aoFallback, aoPedir2D, receitaInicial = null }) {
   const { width, height } = useWindowDimensions();
-  const jogo = useJogoMinicozinha();
+  const jogo = useJogoMinicozinha(receitaInicial);
   const {
     mentor,
+    cozinha,
     receita,
     fase,
     setFase,
@@ -46,6 +50,11 @@ export default function MiniCozinha3D({ aoFallback, aoPedir2D }) {
     feedback,
     feedbackErro,
     premioFinal,
+    segundos,
+    tempoEsgotado,
+    curiosidade,
+    fotoReal,
+    enviarFotoReal,
     etapas,
     totalCertos,
     bancadaPronta,
@@ -275,6 +284,7 @@ export default function MiniCozinha3D({ aoFallback, aoPedir2D }) {
           forno={calor?.equipamento === 'forno'}
           premio={fase === 'vitoria' ? premioFinal : null}
           qualidade={qualidade}
+          decoracao={cozinha?.decoracao || {}}
           aoMedirFps={medirDesempenho}
           aoPronto={() => {
             prontoRef.current = true;
@@ -333,7 +343,10 @@ export default function MiniCozinha3D({ aoFallback, aoPedir2D }) {
             <Text style={estilos.progresso} numberOfLines={1}>
               {certosEscolhidos.length} de {totalCertos} no caldeirão
             </Text>
-            <BadgeCombo combo={combo} />
+            <View style={estilos.cabecalhoDireita}>
+              <Cronometro segundos={segundos} />
+              <BadgeCombo combo={combo} />
+            </View>
           </View>
 
           {conteudoCena}
@@ -386,8 +399,11 @@ export default function MiniCozinha3D({ aoFallback, aoPedir2D }) {
       <TelaSegura>
         <View style={estilos.telaCheia}>
           <View style={estilos.cabecalhoJogo}>
-            <Text style={estilos.progresso} numberOfLines={1}>Etapa {etapaAtual + 1} de {etapas.length} · Precisão {precisao}%</Text>
-            <BadgeCombo combo={combo} />
+            <Text style={estilos.progresso} numberOfLines={1}>Etapa {etapaAtual + 1} de {etapas.length} · {precisao}%</Text>
+            <View style={estilos.cabecalhoDireita}>
+              <Cronometro segundos={segundos} />
+              <BadgeCombo combo={combo} />
+            </View>
           </View>
           <View style={estilos.trilhoReceita}>
             <View style={[estilos.barraReceita, { width: progresso }]} />
@@ -476,7 +492,19 @@ export default function MiniCozinha3D({ aoFallback, aoPedir2D }) {
               </Text>
             ) : null}
             <Text style={estilos.precisaoFinal}>Precisão no preparo: {precisao}%</Text>
+            {tempoEsgotado ? (
+              <Text style={estilos.dica}>O tempo acabou — o prato foi servido sem o bônus de tempo.</Text>
+            ) : null}
           </View>
+          <VitoriaExtras
+            premioFinal={premioFinal}
+            curiosidade={curiosidade}
+            fotoReal={fotoReal}
+            onFoto={async () => {
+              const uri = await escolherFotoPrato();
+              if (uri) enviarFotoReal(uri);
+            }}
+          />
           <BotaoPrincipal titulo="Cozinhar novamente" onPress={() => escolherReceita(receita)} estilo={estilos.botaoLargo} />
           <TouchableOpacity style={estilos.botaoVoltar} onPress={() => setFase('inicio')} accessibilityRole="button">
             <Text style={estilos.textoBotaoVoltar}>Escolher outra receita</Text>
@@ -516,6 +544,7 @@ const estilos = StyleSheet.create({
   detalheReceita: { color: CORES.textoSecundario, fontSize: 12, lineHeight: 18, marginTop: 4 },
 
   cabecalhoJogo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, paddingHorizontal: 2 },
+  cabecalhoDireita: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   progresso: { color: CORES.destaque, fontSize: 13, lineHeight: 18, fontWeight: 'bold', flexShrink: 1, marginRight: 8 },
   trilhoReceita: { height: 5, backgroundColor: CORES.superficie, borderRadius: 3, overflow: 'hidden', marginBottom: 8 },
 

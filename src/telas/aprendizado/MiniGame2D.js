@@ -23,6 +23,9 @@ import { RECEITAS } from '../../dados/receitas';
 import { CORES, RAIO } from '../../uteis/constantes';
 import { NATIVO, useJogoMinicozinha, vibrar } from './minicozinha/useJogoMinicozinha';
 import { BalaoMentor, BadgeCombo, MedidorDePonto } from './minicozinha/Hud';
+import Cronometro from './minicozinha/Cronometro';
+import VitoriaExtras from './minicozinha/VitoriaExtras';
+import { escolherFotoPrato } from '../../servicos/fotoPrato';
 
 // Versao 2D da Minicozinha. A regra do jogo vem de useJogoMinicozinha, a
 // mesma usada pela cena 3D: aqui ficam so os gestos e o desenho em 2D.
@@ -228,8 +231,8 @@ function PanelaDeMexer({ aoCompletar, aoGirar, aoParar }) {
   );
 }
 
-export default function MiniGame2D() {
-  const jogo = useJogoMinicozinha();
+export default function MiniGame2D({ receitaInicial = null }) {
+  const jogo = useJogoMinicozinha(receitaInicial);
   const {
     mentor,
     receita,
@@ -247,6 +250,11 @@ export default function MiniGame2D() {
     feedback,
     feedbackErro,
     premioFinal,
+    segundos,
+    tempoEsgotado,
+    curiosidade,
+    fotoReal,
+    enviarFotoReal,
     estrelasAnim,
     panelaEscala,
     etapas,
@@ -305,7 +313,10 @@ export default function MiniGame2D() {
         <ScrollView contentContainerStyle={estilos.conteudo}>
           <View style={estilos.cabecalhoJogo}>
             <Text style={estilos.progresso}>{[receita.regiao, receita.tempo].filter(Boolean).join(' · ')}</Text>
-            <BadgeCombo combo={combo} />
+            <View style={estilos.cabecalhoDireita}>
+              <Cronometro segundos={segundos} />
+              <BadgeCombo combo={combo} />
+            </View>
           </View>
 
           <Text style={estilos.titulo}>Bancada de {receita.nome}</Text>
@@ -365,8 +376,11 @@ export default function MiniGame2D() {
       <TelaSegura>
         <ScrollView contentContainerStyle={estilos.conteudo}>
           <View style={estilos.cabecalhoJogo}>
-            <Text style={estilos.progresso}>Etapa {etapaAtual + 1} de {etapas.length} · Precisão {precisao}%</Text>
-            <BadgeCombo combo={combo} />
+            <Text style={estilos.progresso} numberOfLines={1}>Etapa {etapaAtual + 1} de {etapas.length} · {precisao}%</Text>
+            <View style={estilos.cabecalhoDireita}>
+              <Cronometro segundos={segundos} />
+              <BadgeCombo combo={combo} />
+            </View>
           </View>
 
           <View style={estilos.trilhoReceita}>
@@ -454,8 +468,21 @@ export default function MiniGame2D() {
             </Text>
           )}
           <Text style={estilos.precisaoFinal}>Precisão no preparo: {precisao}%</Text>
+          {tempoEsgotado ? (
+            <Text style={estilos.dica}>O tempo acabou — o prato foi servido sem o bônus de tempo.</Text>
+          ) : null}
           <Text style={estilos.dica}>Confira a receita completa na aba Cozinha e pratique sempre com segurança!</Text>
         </View>
+
+        <VitoriaExtras
+          premioFinal={premioFinal}
+          curiosidade={curiosidade}
+          fotoReal={fotoReal}
+          onFoto={async () => {
+            const uri = await escolherFotoPrato();
+            if (uri) enviarFotoReal(uri);
+          }}
+        />
 
         <BotaoPrincipal titulo="Cozinhar novamente" onPress={() => escolherReceita(receita)} estilo={estilos.botaoLargo} />
         <BotaoInterativo style={estilos.botaoVoltar} onPress={() => setFase('inicio')}>
@@ -469,6 +496,7 @@ export default function MiniGame2D() {
 const estilos = StyleSheet.create({
   conteudo: { paddingTop: 20, paddingBottom: 40, paddingHorizontal: 16, flexGrow: 1 },
   cabecalhoJogo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  cabecalhoDireita: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   emojiGrande: { fontSize: 58, lineHeight: 70, textAlign: 'center', marginBottom: 6 },
   titulo: { color: CORES.texto, fontSize: 22, lineHeight: 28, fontWeight: 'bold', textAlign: 'center', marginBottom: 6 },
   subtitulo: { color: CORES.texto, fontSize: 16, lineHeight: 22, fontWeight: 'bold', marginTop: 14, marginBottom: 10 },

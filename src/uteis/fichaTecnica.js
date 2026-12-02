@@ -1,17 +1,24 @@
+// Dinheiro em centavos: evita erro de ponto flutuante ao somar muitos itens
+// (0.1 + 0.2 não é 0.3) e preserva os centavos dos preços.
+function paraCentavos(valor) {
+  const absoluto = Math.abs(valor);
+  return Math.sign(valor) * Math.round((absoluto + Number.EPSILON * Math.max(1, absoluto)) * 100);
+}
+
 export function calcularCustoPrato(insumos = []) {
   if (!Array.isArray(insumos) || insumos.length === 0) return 0;
   const total = insumos.reduce((acc, item) => {
     const qtd = Number(item.quantidade ?? item.qtd ?? 1);
     const custo = Number(item.custoUnitario ?? item.custoUnit ?? 0);
-    return acc + (qtd * custo);
+    return acc + paraCentavos(qtd * custo);
   }, 0);
-  return Math.round(total * 10) / 10;
+  return total / 100;
 }
 
 export function calcularLucro(precoVenda = 0, custoPrato = 0) {
   const v = Number(precoVenda) || 0;
   const c = Number(custoPrato) || 0;
-  return Math.round((v - c) * 10) / 10;
+  return (paraCentavos(v) - paraCentavos(c)) / 100;
 }
 
 export function calcularMargem(lucro = 0, precoVenda = 0) {
@@ -215,7 +222,7 @@ export function obterFichaTecnica(receita = {}, precoVendaCustom = null) {
   if (padrao) {
     insumos = padrao.insumos.map(item => ({
       ...item,
-      subtotal: Math.round(item.quantidade * item.custoUnitario * 10) / 10
+      subtotal: paraCentavos(item.quantidade * item.custoUnitario) / 100
     }));
     precoSugerido = padrao.precoVendaSugerido;
     porcoes = padrao.porcoes;
@@ -234,14 +241,14 @@ export function obterFichaTecnica(receita = {}, precoVendaCustom = null) {
   }
 
   const custoTotal = calcularCustoPrato(insumos);
-  const precoVenda = typeof precoVendaCustom === 'number' && !isNaN(precoVendaCustom)
-    ? Math.max(0, Math.round(precoVendaCustom * 10) / 10)
+  const precoVenda = typeof precoVendaCustom === 'number' && Number.isFinite(precoVendaCustom)
+    ? paraCentavos(Math.max(0, precoVendaCustom)) / 100
     : precoSugerido;
 
   const lucro = calcularLucro(precoVenda, custoTotal);
   const margem = calcularMargem(lucro, precoVenda);
-  const custoPorPorcao = porcoes > 0 ? Math.round((custoTotal / porcoes) * 10) / 10 : custoTotal;
-  const lucroPorPorcao = porcoes > 0 ? Math.round((lucro / porcoes) * 10) / 10 : lucro;
+  const custoPorPorcao = porcoes > 0 ? paraCentavos(custoTotal / porcoes) / 100 : custoTotal;
+  const lucroPorPorcao = porcoes > 0 ? paraCentavos(lucro / porcoes) / 100 : lucro;
   const classificacao = classificarMargem(margem, lucro);
 
   return {

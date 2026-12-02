@@ -6,18 +6,21 @@ import { CORES } from '../../uteis/constantes';
 import Quiz from './Quiz';
 import MiniGame from './MiniGame';
 import Cortes from '../receitas/Cortes';
+import MapaBrasil from './MapaBrasil';
 
 // Cada módulo é uma tela própria, com o próprio nome no cabeçalho (ver navegacao/Rotas.js).
 // A tela "Academia" é só o menu que leva até elas.
 export const MODULOS = [
   { id: 'quiz', rota: 'Quiz', titulo: 'Quiz', emoji: '🧠', subtitulo: 'Sala do Saber', descricao: 'Perguntas dos chefs, com vidas, tempo e combo.' },
   { id: 'minigame', rota: 'Minicozinha', titulo: 'Minicozinha', emoji: '🍳', subtitulo: 'Prática & Gestos', descricao: 'Cozinhe na prática: separe os ingredientes, corte e mexa no ponto certo.' },
-  { id: 'cortes', rota: 'Cortes', titulo: 'Guia de Cortes', emoji: '🔪', subtitulo: 'Facas, cortes e técnicas', descricao: 'Aprenda o corte certo, a faca ideal e as técnicas clássicas.' }
+  { id: 'cortes', rota: 'Cortes', titulo: 'Guia de Cortes', emoji: '🔪', subtitulo: 'Facas, cortes e técnicas', descricao: 'Aprenda o corte certo, a faca ideal e as técnicas clássicas.' },
+  { id: 'mapa', rota: 'MapaBrasil', titulo: 'Mapa do Brasil', emoji: '🗺️', subtitulo: 'Regiões e caderno de receitas', descricao: 'Cozinhe pelo país, complete o caderno e decore a sua cozinha.' }
 ];
 
 function Modulo({ id, navigation, route }) {
   if (id === 'quiz') return <Quiz navigation={navigation} route={route} />;
   if (id === 'minigame') return <MiniGame navigation={navigation} route={route} />;
+  if (id === 'mapa') return <MapaBrasil navigation={navigation} route={route} />;
   return <Cortes navigation={navigation} route={route} />;
 }
 

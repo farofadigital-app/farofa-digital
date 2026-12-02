@@ -3,10 +3,13 @@ import { CHAVES, salvar, carregar, limparTudo } from '../servicos/armazenamento'
 import { salvarPerfil, carregarPerfil } from '../servicos/perfilService';
 import { NIVEIS } from '../dados/niveis';
 import { formatarDataHoje } from '../uteis/formatacao';
+import { semanaISO } from '../uteis/datas';
 import { BRASAS_DIARIAS, BRASAS_BOAS_VINDAS } from '../uteis/constantes';
 
 const Contexto = createContext();
 const LIMITE_HISTORICO = 30;
+const LIMITE_FOTOS = 60;
+const cozinhaVazia = { pratos: {}, fotos: [], decoracao: {}, congelamento: null };
 
 const novoId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const registro = (quantidade, motivo) => ({
@@ -31,6 +34,7 @@ export function ProvedorApp({ children }) {
   const ultimoAcessoRef = useRef(null);
   const [streak, setStreak] = useState(0);
   const [dadosPerfil, setDadosPerfil] = useState({ nome: '', avatarUri: null });
+  const [cozinha, setCozinha] = useState(cozinhaVazia);
 
   useEffect(() => {
     const carregarDados = async () => {
@@ -46,6 +50,8 @@ export function ProvedorApp({ children }) {
         setHistorico((await carregar(CHAVES.HISTORICO)) || []);
         setFavoritos((await carregar(CHAVES.FAVORITOS)) || []);
         setItensCompra((await carregar(CHAVES.COMPRAS)) || []);
+        const cozinhaSalva = await carregar(CHAVES.COZINHA);
+        setCozinha({ ...cozinhaVazia, ...(cozinhaSalva || {}) });
         const acessoSalvo = (await carregar(CHAVES.ULTIMO_ACESSO)) || null;
         ultimoAcessoRef.current = acessoSalvo;
         setUltimoAcesso(acessoSalvo);
@@ -72,9 +78,10 @@ export function ProvedorApp({ children }) {
     salvar(CHAVES.ULTIMO_ACESSO, ultimoAcesso);
     salvar(CHAVES.MENTOR_ESCOLHIDO, mentorEscolhido);
     salvar(CHAVES.ONBOARDING_CONCLUIDO, onboardingConcluido);
+    salvar(CHAVES.COZINHA, cozinha);
   }, [
     brasas, exp, nivel, streak, historico, favoritos, itensCompra,
-    ultimoAcesso, mentorEscolhido, onboardingConcluido, carregando
+    ultimoAcesso, mentorEscolhido, onboardingConcluido, carregando, cozinha
   ]);
 
   useEffect(() => {
@@ -96,7 +103,19 @@ export function ProvedorApp({ children }) {
 
     const ontem = new Date();
     ontem.setDate(ontem.getDate() - 1);
-    const novoStreak = ultimoAcesso === formatarDataHoje(ontem) ? streak + 1 : 1;
+    const anteontem = new Date();
+    anteontem.setDate(anteontem.getDate() - 2);
+    const semana = semanaISO();
+    const congelamentoLivre = cozinha.congelamento?.semana !== semana;
+    let novoStreak = 1;
+
+    if (ultimoAcesso === formatarDataHoje(ontem)) {
+      novoStreak = streak + 1;
+    } else if (ultimoAcesso === formatarDataHoje(anteontem) && congelamentoLivre) {
+      // Falhou um dia, mas o congelamento semanal segura a sequencia
+      novoStreak = streak + 1;
+      setCozinha(c => ({ ...c, congelamento: { semana, usadoEm: new Date().toISOString() } }));
+    }
     const bonus = BRASAS_DIARIAS + Math.min(novoStreak * 2, 20);
 
     ultimoAcessoRef.current = hoje;
@@ -171,6 +190,55 @@ export function ProvedorApp({ children }) {
     setItensCompra(lista => lista.filter(i => !i.comprado));
   };
 
+  const gastarBrasas = (quantidade, motivo) => {
+    if (quantidade <= 0) return true;
+    if (brasas < quantidade) return false;
+    setBrasas(b => b - quantidade);
+    adicionarRegistro(-quantidade, motivo);
+    return true;
+  };
+
+  const registrarPrato = (receitaId, estrelas) => {
+    if (!receitaId) return;
+    setCozinha(c => {
+      const anterior = c.pratos[receitaId] || { vezes: 0, estrelas: 0 };
+      return {
+        ...c,
+        pratos: {
+          ...c.pratos,
+          [receitaId]: {
+            vezes: anterior.vezes + 1,
+            estrelas: Math.max(anterior.estrelas || 0, estrelas || 0),
+            ultima: new Date().toISOString()
+          }
+        }
+      };
+    });
+  };
+
+  const registrarPratoReal = (receitaId, uri) => {
+    if (!receitaId || !uri) return;
+    setCozinha(c => ({
+      ...c,
+      fotos: [{ id: novoId(), receitaId, uri, data: new Date().toISOString() }, ...c.fotos].slice(0, LIMITE_FOTOS),
+      pratos: {
+        ...c.pratos,
+        [receitaId]: {
+          vezes: c.pratos[receitaId]?.vezes || 1,
+          estrelas: c.pratos[receitaId]?.estrelas || 0,
+          ultima: new Date().toISOString()
+        }
+      }
+    }));
+  };
+
+  const comprarDecoracao = (item) => {
+    if (!item?.id || cozinha.decoracao?.[item.id]) return false;
+    if (!gastarBrasas(item.preco, `Decoração: ${item.nome}`)) return false;
+    setCozinha(c => ({ ...c, decoracao: { ...c.decoracao, [item.id]: true } }));
+    return true;
+  };
+
   const resetarApp = async () => {
     await limparTudo();
     onboardingConcluidoRef.current = false;
@@ -187,6 +255,7 @@ export function ProvedorApp({ children }) {
     ultimoAcessoRef.current = null;
     setUltimoAcesso(null);
     setStreak(0);
+    setCozinha(cozinhaVazia);
   };
 
   return (
@@ -196,8 +265,9 @@ export function ProvedorApp({ children }) {
       setOnboardingConcluido,
       mentorEscolhido, setMentorEscolhido, escolherMentor,
       salvarPerfilCompleto,
-      brasas, exp, nivel, historico, favoritos, itensCompra, streak, ultimoAcesso,
-      registrarAcessoDiario, adicionarBrasas, adicionarExp,
+      brasas, exp, nivel, historico, favoritos, itensCompra, streak, ultimoAcesso, cozinha,
+      registrarAcessoDiario, adicionarBrasas, adicionarExp, gastarBrasas,
+      registrarPrato, registrarPratoReal, comprarDecoracao,
       alternarFavorito,
       adicionarItemCompra, adicionarItensCompra, alternarItemCompra,
       removerItemCompra, limparComprados,

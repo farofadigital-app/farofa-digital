@@ -3,8 +3,7 @@ import {
   calcularLucro,
   calcularMargem,
   classificarMargem,
-  obterFichaTecnica,
-  FICHAS_TECNICAS_PADRAO
+  obterFichaTecnica
 } from './fichaTecnica';
 import todasReceitas from '../dados/receitas';
 
@@ -21,6 +20,26 @@ describe('Ficha Técnica e Precificação Culinária', () => {
   test('calcularLucro calcula exatamente Valor de Venda − Custo do Prato', () => {
     expect(calcularLucro(50, 20)).toBe(30);
     expect(calcularLucro(15, 20)).toBe(-5);
+  });
+
+  test('preserva os centavos dos insumos e o total soma os subtotais', () => {
+    expect(calcularCustoPrato([
+      { quantidade: 1.5, custoUnitario: 17.3 },
+      { quantidade: 1, custoUnitario: 1.04 }
+    ])).toBe(26.99);
+    const ficha = obterFichaTecnica({ id: 'barreado' });
+    expect(ficha.insumos[0].subtotal).toBe(25.95);
+    expect(ficha.custoTotal).toBe(37.95);
+  });
+
+  test('preserva centavos no preço, no custo por porção e no lucro', () => {
+    const ficha = obterFichaTecnica({ id: 'brigadeiro-tradicional' }, 44.99);
+    expect(ficha).toMatchObject({
+      custoTotal: 19, custoPorPorcao: 0.95, precoVenda: 44.99,
+      lucro: 25.99, lucroPorPorcao: 1.30, margem: 57.8
+    });
+    expect(calcularLucro(18.99, 19)).toBe(-0.01);
+    expect(obterFichaTecnica({ id: 'brigadeiro-tradicional' }, Infinity).precoVenda).toBe(45);
   });
 
   test('calcularMargem calcula (Lucro ÷ Valor de Venda) × 100%', () => {
@@ -41,7 +60,7 @@ describe('Ficha Técnica e Precificação Culinária', () => {
       const ficha = obterFichaTecnica(receita);
       expect(ficha.custoTotal).toBeGreaterThan(0);
       expect(ficha.precoVenda).toBeGreaterThan(0);
-      expect(ficha.lucro).toBe(Math.round((ficha.precoVenda - ficha.custoTotal) * 10) / 10);
+      expect(ficha.lucro).toBe(Math.round((ficha.precoVenda - ficha.custoTotal) * 100) / 100);
       expect(ficha.margem).toBe(Math.round(((ficha.lucro / ficha.precoVenda) * 100) * 10) / 10);
     });
   });

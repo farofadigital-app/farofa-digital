@@ -190,7 +190,7 @@ function Ingrediente({ item, posicao, estado, registro }) {
   );
 }
 
-function Panela({ posicao = CENTRO_PANELA, intensidade = 0, fumaca = true, intensidadeRef }) {
+function Panela({ posicao = CENTRO_PANELA, intensidade = 0, fumaca = true, intensidadeRef, ferro = false }) {
   const luz = useRef();
   const vaporRef = useRef();
 
@@ -216,7 +216,7 @@ function Panela({ posicao = CENTRO_PANELA, intensidade = 0, fumaca = true, inten
       </mesh>
       <mesh position={[0, 0.3, 0]}>
         <cylinderGeometry args={[0.66, 0.58, 0.58, 18, 1, true]} />
-        <meshStandardMaterial color={CORES_MATERIAIS.panela} roughness={0.32} metalness={0.6} side={THREE.DoubleSide} />
+        <meshStandardMaterial color={ferro ? '#3d3d3d' : CORES_MATERIAIS.panela} roughness={ferro ? 0.55 : 0.32} metalness={ferro ? 0.35 : 0.6} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.58, 18]} />
@@ -410,6 +410,58 @@ function Colher({ angulo = 0, interacaoRef }) {
           <meshStandardMaterial color="#c08a4f" roughness={0.75} />
         </mesh>
       </group>
+    </group>
+  );
+}
+
+function Decoracao({ itens = {} }) {
+  return (
+    <group>
+      {itens.planta ? (
+        <group position={[-2.3, ALTURA_BANCADA, 0.15]} scale={1.25}>
+          <mesh position={[0, 0.14, 0]}>
+            <cylinderGeometry args={[0.16, 0.12, 0.28, 10]} />
+            <meshStandardMaterial color="#b5654a" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 0.34, 0]}>
+            <sphereGeometry args={[0.15, 8, 8]} />
+            <meshStandardMaterial color="#4f8a4a" roughness={0.85} />
+          </mesh>
+          <mesh position={[0.1, 0.44, 0.03]} rotation={[0, 0, -0.5]}>
+            <coneGeometry args={[0.07, 0.2, 6]} />
+            <meshStandardMaterial color="#5da356" roughness={0.85} />
+          </mesh>
+          <mesh position={[-0.1, 0.42, -0.04]} rotation={[0, 0, 0.6]}>
+            <coneGeometry args={[0.06, 0.18, 6]} />
+            <meshStandardMaterial color="#69b062" roughness={0.85} />
+          </mesh>
+        </group>
+      ) : null}
+
+      {itens.pano ? (
+        <mesh position={[0.55, ALTURA_BANCADA + 0.015, 0.42]} rotation={[0, 0.18, 0]}>
+          <boxGeometry args={[0.62, 0.02, 0.4]} />
+          <meshStandardMaterial color="#d9d2c5" roughness={0.9} />
+        </mesh>
+      ) : null}
+
+      {itens.luminaria ? (
+        <group position={[1.35, 0.35, -0.45]}>
+          <mesh position={[0, 2.3, 0]}>
+            <cylinderGeometry args={[0.012, 0.012, 1.0, 6]} />
+            <meshStandardMaterial color="#2b2b2b" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 1.98, 0]}>
+            <cylinderGeometry args={[0.06, 0.46, 0.42, 18, 1, true]} />
+            <meshStandardMaterial color="#b9762f" roughness={0.55} metalness={0.3} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 1.78, 0]}>
+            <sphereGeometry args={[0.07, 8, 8]} />
+            <meshStandardMaterial color="#ffe6b0" emissive="#ffcf7a" emissiveIntensity={1.3} />
+          </mesh>
+          <pointLight position={[0, 1.7, 0]} intensity={1.3} distance={3.2} color="#ffd9a0" />
+        </group>
+      ) : null}
     </group>
   );
 }
@@ -628,6 +680,7 @@ export function ConteudoCena({
   fogoRef = null,
   forno = false,
   premio = null,
+  decoracao = {},
   qualidade,
   aoMedirFps,
   apiRef
@@ -651,7 +704,8 @@ export function ConteudoCena({
       <directionalLight position={[0, 3, -6]} intensity={0.3} color="#ffd9a8" />
 
       <Cozinha mostrarBandeja={modo === 'bancada' || modo === 'corte'} />
-      <Panela intensidade={intensidadeFogo} intensidadeRef={fogoRef} fumaca={qualidade?.fumaca !== false} />
+      <Decoracao itens={decoracao} />
+      <Panela intensidade={intensidadeFogo} intensidadeRef={fogoRef} fumaca={qualidade?.fumaca !== false} ferro={Boolean(decoracao?.frigideira)} />
       {forno ? (
         <Forno intensidadeRef={fogoRef} />
       ) : (
