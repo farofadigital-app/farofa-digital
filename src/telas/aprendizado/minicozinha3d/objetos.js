@@ -2,7 +2,7 @@
 // Native) para poder ser testado no jest e reutilizado pela cena.
 
 export const ALTURA_BANCADA = 1;
-export const CENTRO_PANELA = [-1.05, ALTURA_BANCADA, 0.05];
+export const CENTRO_PANELA = [-1.35, ALTURA_BANCADA, -0.5];
 
 export const CORES_MATERIAIS = {
   madeira: '#8a5a33',
@@ -41,11 +41,15 @@ export function formaDoIngrediente(nome = '') {
   return encontrado || { tipo: 'generico', cor: '#b8b8b8' };
 }
 
+// Bandeja baixa na frente da bancada: 5 colunas por 3 fileiras. Na vista
+// isometrica os ingredientes ficam maiores e sem se cobrirem.
+export const BANDEJA_TOPO = 0.64;
+
 export function posicoesBancada(quantidade) {
   return Array.from({ length: quantidade }, (_, indice) => {
-    const coluna = indice % 7;
-    const linha = Math.floor(indice / 7);
-    return [-1.98 + coluna * 0.66, ALTURA_BANCADA + 0.11, 0.95 + linha * 0.46];
+    const coluna = indice % 5;
+    const linha = Math.floor(indice / 5);
+    return [-1.72 + coluna * 0.86, BANDEJA_TOPO + 0.22, 1.42 + linha * 0.52];
   });
 }
 

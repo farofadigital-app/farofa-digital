@@ -76,7 +76,7 @@ export default function MiniGame() {
           <Text style={estilos.textoFaixa}>
             {estado.motivo === 'escolha'
               ? 'Modo 3D desligado. Para voltar, toque em "Ativar 3D".'
-              : 'O modo 3D não abriu neste aparelho. Seguimos no 2D, com a mesma receita e as mesmas estrelas.'}
+              : 'A visão isométrica não abriu neste aparelho. Seguimos no 2D, com a mesma receita e as mesmas estrelas.'}
           </Text>
           {estado.motivo !== 'escolha' && estado.suporte ? null : null}
         </View>

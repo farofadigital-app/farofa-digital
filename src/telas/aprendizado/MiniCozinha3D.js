@@ -284,7 +284,7 @@ export default function MiniCozinha3D({ aoFallback, aoPedir2D }) {
       </Erro3D>
       {cenaAtiva ? <View style={StyleSheet.absoluteFill} {...panResponder.panHandlers} /> : null}
       <View pointerEvents="none" style={estilos.seloModo}>
-        <Text style={estilos.textoSelo}>3D</Text>
+        <Text style={estilos.textoSelo}>2.5D</Text>
       </View>
     </View>
   );
@@ -300,7 +300,7 @@ export default function MiniCozinha3D({ aoFallback, aoPedir2D }) {
             </TouchableOpacity>
           </View>
           <Text style={estilos.texto}>
-            Cozinhe em uma bancada 3D: arraste os ingredientes até a panela, deslize o dedo para fatiar e gire em círculos para mexer!
+            Cozinhe numa cozinha em 2.5D, com visão isométrica: arraste os ingredientes até a panela, deslize o dedo para fatiar e gire em círculos para mexer!
           </Text>
           <Text style={estilos.dica}>Mantenha o ritmo para acumular combos e multiplicar suas Brasas e EXP!</Text>
 

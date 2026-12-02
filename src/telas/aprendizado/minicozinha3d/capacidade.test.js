@@ -40,16 +40,18 @@ describe('capacidade e fallback da Minicozinha 3D', () => {
     expect(formaDoIngrediente('ingrediente misterioso').tipo).toBe('generico');
   });
 
-  test('as posicoes da bancada ficam sobre o tampo e em duas fileiras', () => {
+  test('as posicoes da bancada ficam na bandeja, em 5 colunas por 3 fileiras', () => {
     const posicoes = posicoesBancada(14);
     expect(posicoes).toHaveLength(14);
     posicoes.forEach(([x, y, z]) => {
-      expect(Math.abs(x)).toBeLessThan(2.4);
-      expect(y).toBeGreaterThan(ALTURA_BANCADA);
-      expect(z).toBeGreaterThan(0.5);
-      expect(z).toBeLessThan(1.8);
+      expect(Math.abs(x)).toBeLessThanOrEqual(2.4);
+      expect(y).toBeGreaterThan(0.5);
+      expect(y).toBeLessThan(ALTURA_BANCADA);
+      expect(z).toBeGreaterThan(1.2);
+      expect(z).toBeLessThan(2.7);
     });
-    // segunda fileira fica mais perto da camera
-    expect(posicoes[7][2]).toBeGreaterThan(posicoes[0][2]);
+    // 6o item abre a segunda fileira, mais perto da camera
+    expect(posicoes[5][2]).toBeGreaterThan(posicoes[0][2]);
+    expect(posicoes[5][0]).toBe(posicoes[0][0]);
   });
 });
